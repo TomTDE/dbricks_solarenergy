@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Abhaengigkeiten installieren
+        run: pip install ruff==0.17.6
+
+      - name: Ruff Check
+        run: ruff check .
+
+      - name: Ruff Format-Pruefung
+        run: ruff format --check .
+
+  vertrag:
+    name: Vertragstests (Pipeline + Job-Bundle)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Abhaengigkeiten installieren
+        run: pip install -r requirements-dev.txt
+
+      - name: Task-Skripte kompilierbar (Syntax)
+        run: |
+          python -m compileall -q \
+            01_download.py \
+            02_unzip.py \
+            03_bronze_ingest.py \
+            04_silver_clean.py \
+            05_gold_join.py
+
+      - name: Vertragstests ausfuehren
+        run: pytest tests -v
