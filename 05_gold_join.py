@@ -17,7 +17,7 @@ ZIEL = f"{CATALOG}.{SCHEMA}.{dbutils.widgets.get('target_table').strip()}"
 S = lambda t: spark.table(f"{CATALOG}.{SCHEMA}.{t}")
 
 # --- 0) Join vorbereiten: Metadaten raus, Kollisionen umbenennen ----------
-META_COLS = {"source_file", "load_ts"}  # technische Spalten gehören nicht ins Gold
+META_COLS = {"_source_file", "_load_ts"}  # technische Spalten gehören nicht ins Gold
 
 
 def drop_meta(df):
@@ -35,7 +35,8 @@ df_solar = df_links.join(
         & (F.col("links.MESS_DATUM_DATE") <= F.col("rechts.bis_datum_d"))
     ),
     how="inner",
-).filter(F.col("jahr") == JAHR)
+)
+# .filter(F.col("jahr") == JAHR))
 
 # --- 2) Equi-Join mit Realerzeugung auf Stundenebene ----------------------
 df_rechts = drop_meta(S("realerzeugung_silver"))
