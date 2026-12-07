@@ -6,20 +6,26 @@ dbutils.widgets.text("schema", "default", "Schema")
 dbutils.widgets.text("volume", "energy_weather", "Volume")
 dbutils.widgets.text("subfolder", "solar_zip/dwd_solar_hourly", "Unterordner im Volume")
 dbutils.widgets.text("max_workers", "8", "Parallele Downloads")
-dbutils.widgets.dropdown("create_volume", "true", ["true", "false"], "Volume anlegen, falls nicht vorhanden")
-dbutils.widgets.dropdown("skip_existing", "true", ["true", "false"], "Vorhandene Dateien überspringen")
+dbutils.widgets.dropdown(
+    "create_volume", "true", ["true", "false"], "Volume anlegen, falls nicht vorhanden"
+)
+dbutils.widgets.dropdown(
+    "skip_existing", "true", ["true", "false"], "Vorhandene Dateien überspringen"
+)
 
-CATALOG        = dbutils.widgets.get("catalog").strip()
-SCHEMA         = dbutils.widgets.get("schema").strip()
-VOLUME         = dbutils.widgets.get("volume").strip()
-SUBFOLDER      = dbutils.widgets.get("subfolder").strip().strip("/")
-MAX_WORKERS    = int(dbutils.widgets.get("max_workers"))
-CREATE_VOLUME  = dbutils.widgets.get("create_volume") == "true"
-SKIP_EXISTING  = dbutils.widgets.get("skip_existing") == "true"
+CATALOG = dbutils.widgets.get("catalog").strip()
+SCHEMA = dbutils.widgets.get("schema").strip()
+VOLUME = dbutils.widgets.get("volume").strip()
+SUBFOLDER = dbutils.widgets.get("subfolder").strip().strip("/")
+MAX_WORKERS = int(dbutils.widgets.get("max_workers"))
+CREATE_VOLUME = dbutils.widgets.get("create_volume") == "true"
+SKIP_EXISTING = dbutils.widgets.get("skip_existing") == "true"
 
-BASE_URL   = "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/solar/"
+BASE_URL = (
+    "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/solar/"
+)
 TARGET_DIR = f"/Volumes/{CATALOG}/{SCHEMA}/{VOLUME}/{SUBFOLDER}".rstrip("/")
-RETRIES    = 3
+RETRIES = 3
 
 print(f"Quelle: {BASE_URL}")
 print(f"Ziel:   {TARGET_DIR}")
@@ -43,11 +49,13 @@ class LinkParser(HTMLParser):
     def __init__(self):
         super().__init__()
         self.links = []
+
     def handle_starttag(self, tag, attrs):
         if tag == "a":
             href = dict(attrs).get("href")
             if href:
                 self.links.append(href)
+
 
 session = requests.Session()
 session.headers.update({"User-Agent": "databricks-dwd-downloader/1.0"})
@@ -70,7 +78,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 def download_one(url: str):
     """Lädt eine Datei in Temp-Speicher und kopiert sie ins Volume.
     Rückgabe: (dateiname, status, bytes, fehlertext)"""
-    name   = url.rsplit("/", 1)[-1]
+    name = url.rsplit("/", 1)[-1]
     target = f"{TARGET_DIR}/{name}"
     last_err = None
 
@@ -81,8 +89,12 @@ def download_one(url: str):
                 r.raise_for_status()
                 remote_size = int(r.headers.get("Content-Length", -1))
 
-                if SKIP_EXISTING and remote_size >= 0 and os.path.exists(target) \
-                        and os.path.getsize(target) == remote_size:
+                if (
+                    SKIP_EXISTING
+                    and remote_size >= 0
+                    and os.path.exists(target)
+                    and os.path.getsize(target) == remote_size
+                ):
                     return (name, "skipped", remote_size, None)
 
                 with tempfile.NamedTemporaryFile(delete=False, suffix=".part") as tmp:
@@ -105,6 +117,7 @@ def download_one(url: str):
 
     return (name, "failed", 0, last_err)
 
+
 results, start = [], time.time()
 with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
     futures = [pool.submit(download_one, u) for u in zip_urls]
@@ -115,11 +128,13 @@ with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
             print(f"[{i}/{len(zip_urls)}] FEHLER {res[0]}: {res[3]}")
 
 downloaded = [r for r in results if r[1] == "downloaded"]
-skipped    = [r for r in results if r[1] == "skipped"]
-failed     = [r for r in results if r[1] == "failed"]
+skipped = [r for r in results if r[1] == "skipped"]
+failed = [r for r in results if r[1] == "failed"]
 
-print(f"Fertig in {time.time() - start:.1f}s | geladen: {len(downloaded)} "
-      f"({sum(r[2] for r in downloaded)/1e6:.1f} MB) | übersprungen: {len(skipped)} | Fehler: {len(failed)}")
+print(
+    f"Fertig in {time.time() - start:.1f}s | geladen: {len(downloaded)} "
+    f"({sum(r[2] for r in downloaded) / 1e6:.1f} MB) | übersprungen: {len(skipped)} | Fehler: {len(failed)}"
+)
 
 if failed:
     raise RuntimeError(f"{len(failed)} Downloads fehlgeschlagen: {[r[0] for r in failed]}")

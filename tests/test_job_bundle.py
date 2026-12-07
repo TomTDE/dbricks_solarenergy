@@ -29,6 +29,7 @@ ERWARTETE_KETTE = [
 # YAML-Einbindung
 # ---------------------------------------------------------------------------
 
+
 def _lade_yaml(text: str) -> dict:
     try:
         import yaml  # noqa: PLC0415
@@ -52,11 +53,7 @@ def _mini_yaml(text: str) -> dict:
     YAML-Verarbeitung ist PyYAML zu verwenden; dieser Fallback deckt
     ausschliesslich das dokumentierte Format von dbricks_job_dwd.txt ab.
     """
-    zeilen = [
-        z.rstrip()
-        for z in text.splitlines()
-        if z.strip() and not z.strip().startswith("#")
-    ]
+    zeilen = [z.rstrip() for z in text.splitlines() if z.strip() and not z.strip().startswith("#")]
 
     def parse_mapping(pos: int, einzug: int):
         ergebnis: dict = {}
@@ -120,6 +117,7 @@ def _mini_yaml(text: str) -> dict:
 # Hilfsfunktionen
 # ---------------------------------------------------------------------------
 
+
 def _job() -> dict:
     pfad = REPO_WURZEL / BUNDLE_DATEI
     assert pfad.is_file(), f"Bundle-Datei fehlt: {pfad}"
@@ -143,6 +141,7 @@ def _python_datei(aufgabe: dict) -> str:
 # Tests
 # ---------------------------------------------------------------------------
 
+
 def test_bundle_ladbar() -> None:
     job = _job()
     assert job["tasks"], "Job enthaelt keine Aufgaben"
@@ -163,8 +162,7 @@ def test_aufgabenkette_linear() -> None:
         else:
             erwartet = aufgaben[i - 1]["task_key"]
             assert abhaengigkeiten == [erwartet], (
-                f"{aufgabe['task_key']} muss von {erwartet} abhaengen, "
-                f"hat aber {abhaengigkeiten}"
+                f"{aufgabe['task_key']} muss von {erwartet} abhaengen, hat aber {abhaengigkeiten}"
             )
 
 
