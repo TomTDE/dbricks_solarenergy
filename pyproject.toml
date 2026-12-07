@@ -1,0 +1,29 @@
+[project]
+name = "dbricks-solarenergy"
+version = "0.1.0"
+description = "DWD-Solardaten und realisierte PV-Erzeugung im Medallion-Layout (Databricks)"
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+include = ["*.py"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP"]
+ignore = [
+  # Task-Skripte importieren bewusst abschnittsweise nach den Widget- und
+  # Konfigurationsbloecken; Importreihenfolge innerhalb der Bloecke bleibt
+  # geprueft.
+  "E402",
+  # Zeilenlaenge prueft der Formatter; lange URL- und SQL-Literale bleiben
+  # zulaessig.
+  "E501",
+  # Lambda-Aliase (B = lambda tabelle: spark.table(...)) sind im
+  # Cluster-Kontext praegnant und Bestandteil des bestehenden Stils.
+  "E731",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
