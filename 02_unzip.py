@@ -20,7 +20,10 @@ DEST_DIR  = f"{VOL_ROOT}/{dbutils.widgets.get('dest_folder').strip().strip('/')}
 mastr_src = f"{VOL_ROOT}/{dbutils.widgets.get('mastr_folder').strip().strip('/')}/{dbutils.widgets.get('mastr_zip').strip()}"
 mastr_dst = f"{VOL_ROOT}/{dbutils.widgets.get('mastr_dest_folder').strip().strip('/')}"
 
-import glob, os, zipfile
+import glob
+import os
+import zipfile
+
 
 def unzip_all(zip_paths, dest, label):
     os.makedirs(dest, exist_ok=True)

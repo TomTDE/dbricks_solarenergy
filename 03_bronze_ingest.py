@@ -1,8 +1,9 @@
 # Databricks Task: bronze
 # Lädt die entpackten DWD-CSVs und die Realerzeugungs-CSV 1:1 als Delta (Bronze).
 
-from pyspark.sql import functions as F
 import re
+
+from pyspark.sql import functions as F
 
 dbutils.widgets.text("catalog", "energy_weather", "Catalog")
 dbutils.widgets.text("schema", "default", "Schema")
@@ -20,7 +21,6 @@ spark.sql(f"CREATE SCHEMA IF NOT EXISTS {CATALOG}.{SCHEMA}")
 
 LOAD_TS = F.current_timestamp()
 
-import re
 
 def sanitize_columns(df):
     """Macht Spaltennamen Delta-tauglich."""

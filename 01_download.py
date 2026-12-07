@@ -29,12 +29,15 @@ if CREATE_VOLUME:
     spark.sql(f"CREATE VOLUME IF NOT EXISTS {CATALOG}.{SCHEMA}.{VOLUME}")
 
 import os
+
 os.makedirs(TARGET_DIR, exist_ok=True)
 
 # --- Indexseite parsen -------------------------------------------------
-import requests
 from html.parser import HTMLParser
 from urllib.parse import urljoin
+
+import requests
+
 
 class LinkParser(HTMLParser):
     def __init__(self):
@@ -58,8 +61,11 @@ zip_urls = sorted({urljoin(BASE_URL, h) for h in parser.links if h.lower().endsw
 print(f"{len(zip_urls)} ZIP-Dateien gefunden")
 
 # --- Download ----------------------------------------------------------
-import shutil, tempfile, time
+import shutil
+import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+
 
 def download_one(url: str):
     """Lädt eine Datei in Temp-Speicher und kopiert sie ins Volume.
@@ -86,7 +92,7 @@ def download_one(url: str):
 
             local_size = os.path.getsize(tmp_path)
             if remote_size >= 0 and local_size != remote_size:
-                raise IOError(f"Größe stimmt nicht: erwartet {remote_size}, erhalten {local_size}")
+                raise OSError(f"Größe stimmt nicht: erwartet {remote_size}, erhalten {local_size}")
 
             shutil.copyfile(tmp_path, target)
             return (name, "downloaded", local_size, None)
