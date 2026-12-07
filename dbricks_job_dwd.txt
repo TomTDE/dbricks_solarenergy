@@ -5,31 +5,31 @@ resources:
       tasks:
         - task_key: download_dwd_files_solar_hourly
           spark_python_task:
-            python_file: /Workspace/energy/energy_waether/01_download.py
+            python_file: /Workspace/energy/energy_weather/01_download.py
           environment_key: Default
         - task_key: unzip_dwd_files
           depends_on:
             - task_key: download_dwd_files_solar_hourly
           spark_python_task:
-            python_file: /Workspace/energy/energy_waether/02_unzip.py
+            python_file: /Workspace/energy/energy_weather/02_unzip.py
           environment_key: Default
         - task_key: bronze_ingest_dwd_files
           depends_on:
             - task_key: unzip_dwd_files
           spark_python_task:
-            python_file: /Workspace/energy/energy_waether/03_bronze_ingest.py
+            python_file: /Workspace/energy/energy_weather/03_bronze_ingest.py
           environment_key: Default
         - task_key: silver_clean_dwd_solar_data
           depends_on:
             - task_key: bronze_ingest_dwd_files
           spark_python_task:
-            python_file: /Workspace/energy/energy_waether/04_silver_clean.py
+            python_file: /Workspace/energy/energy_weather/04_silver_clean.py
           environment_key: Default
         - task_key: gold_join_energyprod_solarradiation
           depends_on:
             - task_key: silver_clean_dwd_solar_data
           spark_python_task:
-            python_file: /Workspace/energy/energy_waether/05_gold_join.py
+            python_file: /Workspace/energy/energy_weather/05_gold_join.py
           environment_key: Default
       queue:
         enabled: true
