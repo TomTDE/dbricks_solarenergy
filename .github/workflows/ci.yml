@@ -53,7 +53,31 @@ jobs:
             02_unzip.py \
             03_bronze_ingest.py \
             04_silver_clean.py \
-            05_gold_join.py
+            05_gold_join.py \
+            transformations.py
 
       - name: Vertragstests ausfuehren
-        run: pytest tests -v
+        run: pytest tests -v --ignore=tests/unit
+
+  unit:
+    name: Unit-Tests (Transformationen mit lokalem Spark)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Java-Laufzeit fuer PySpark bereitstellen
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Abhaengigkeiten installieren
+        run: pip install "pyspark>=3.5,<5" pytest
+
+      - name: Unit-Tests ausfuehren
+        run: pytest tests/unit -v
