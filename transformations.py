@@ -16,7 +16,8 @@ Der Gold-Join in 05_gold_join.py entspricht exakt der Funktion gold_join
 dieses Moduls, einschliesslich der META_COLS-Bereinigung.
 """
 
-from pyspark.sql import Column, DataFrame, functions as F
+from pyspark.sql import Column, DataFrame
+from pyspark.sql import functions as F
 
 # Technische Spalten, die Bronze anhaengt. Sie gehoeren nicht in den
 # Gold-Layer; die Namen muessen mit den in 03_bronze_ingest.py angelegten
