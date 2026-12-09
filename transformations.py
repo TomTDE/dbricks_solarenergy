@@ -133,14 +133,18 @@ def gold_join(
     3. Kollisionen der Realerzeugung umbenennen (stunde -> stunde_re).
     4. Equi-Join auf Stundenebene.
     """
-    df_solar = drop_meta(df_stunden).alias("links").join(
-        drop_meta(df_stationen).alias("stationen"),
-        on=(
-            (F.col("links.STATIONS_ID") == F.col("stationen.StationsID"))
-            & (F.col("links.MESS_DATUM_DATE") >= F.col("stationen.von_datum_d"))
-            & (F.col("links.MESS_DATUM_DATE") <= F.col("stationen.bis_datum_d"))
-        ),
-        how="inner",
+    df_solar = (
+        drop_meta(df_stunden)
+        .alias("links")
+        .join(
+            drop_meta(df_stationen).alias("stationen"),
+            on=(
+                (F.col("links.STATIONS_ID") == F.col("stationen.StationsID"))
+                & (F.col("links.MESS_DATUM_DATE") >= F.col("stationen.von_datum_d"))
+                & (F.col("links.MESS_DATUM_DATE") <= F.col("stationen.bis_datum_d"))
+            ),
+            how="inner",
+        )
     )
 
     df_rechts = benenne_kollisionen_um(df_solar, drop_meta(df_realerzeugung))
