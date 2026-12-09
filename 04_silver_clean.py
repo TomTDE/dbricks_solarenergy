@@ -19,6 +19,7 @@ def de_number(colname: str):
         "double"
     )
 
+
 def en_number(colname: str):
     """Spalte im englischen Zahlenformat (310.5) in double umwandeln.
 
@@ -28,6 +29,7 @@ def en_number(colname: str):
     """
     bereinigt = F.trim(F.col(colname))
     return F.when(bereinigt == "", F.lit(None)).otherwise(bereinigt.cast("double"))
+
 
 # --- 1) Stationsmetadaten: Bronze -> Silver ------------------------------
 df_solar_meta_geo = (
