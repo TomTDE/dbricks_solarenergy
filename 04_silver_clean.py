@@ -19,6 +19,15 @@ def de_number(colname: str):
         "double"
     )
 
+def en_number(spalte: str) -> Column:
+    """Spalte im englischen Zahlenformat (310.5) in double umwandeln.
+
+    Das Punkt-Dezimalzeichen wird direkt vom Cast interpretiert; es werden
+    weder Punkte entfernt noch Kommata ersetzt. Leere Zeichenfolgen werden
+    zu NULL. Fuer Quellen ohne Tausenderpunkte (DWD-Stundenwerte).
+    """
+    bereinigt = F.trim(F.col(spalte))
+    return F.when(bereinigt == "", F.lit(None)).otherwise(bereinigt.cast("double"))
 
 # --- 1) Stationsmetadaten: Bronze -> Silver ------------------------------
 df_solar_meta_geo = (
@@ -43,7 +52,7 @@ df_solar_prod = (
 )
 
 for c in ["ATMO_LBERG", "FD_LBERG", "FG_LBERG", "SD_LBERG"]:
-    df_solar_prod = df_solar_prod.withColumn(c, de_number(c))
+    df_solar_prod = df_solar_prod.withColumn(c, en_number(c))
 
 # --- 3) Realerzeugung: Bronze -> Silver -----------------------------------
 renames = {
@@ -75,7 +84,7 @@ df_realerz = (
 
 for c in renames.values():
     if c not in ("DatumVon", "DatumBis", "Kernenergie_MWh"):
-        df_realerz = df_realerz.withColumn(c, de_number(c))
+        df_realerz = df_realerz.withColumn(c, en_number(c))
 
 # --- 4) Silver schreiben --------------------------------------------------
 (
