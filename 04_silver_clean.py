@@ -19,7 +19,7 @@ def de_number(colname: str):
         "double"
     )
 
-def en_number(spalte: str) -> Column:
+def en_number(spalte: str):
     """Spalte im englischen Zahlenformat (310.5) in double umwandeln.
 
     Das Punkt-Dezimalzeichen wird direkt vom Cast interpretiert; es werden
