@@ -10,10 +10,19 @@ Die Task-Skripte koennen diese Funktionen uebernehmen, indem sie das Modul
 importieren (die Datei liegt im selben Workspace-Ordner und steht damit im
 Suchpfad des Task-Skripts):
 
-    from transformations import de_number, drop_meta
+    from transformations import de_number, dwd_number, drop_meta
 
 Der Gold-Join in 05_gold_join.py entspricht exakt der Funktion gold_join
 dieses Moduls, einschliesslich der META_COLS-Bereinigung.
+
+Zahlenformate je Quelle (ADR-002): Die Realisierte Erzeugung liegt im
+deutschen Format vor (Dezimalkomma, optional Tausenderpunkte) und wird ueber
+de_number gelesen. Die DWD-Stundenwerte liegen im englischen Format vor
+(Punkt-Dezimalzeichen, keine Tausenderpunkte) und werden ueber dwd_number
+gelesen, das zusaetzlich die DWD-Fehlkennung -999 zu NULL konvertiert. Die
+beiden Formate duerfen nicht denselben Parser durchlaufen: de_number
+entfernt zunaechst alle Punkte und verschiebt dadurch Punkt-Dezimalwerte um
+den Faktor 10 je Dezimalstelle (aus 310.5 wird 3105).
 """
 
 from pyspark.sql import Column, DataFrame
@@ -24,12 +33,15 @@ from pyspark.sql import functions as F
 # Spalten uebereinstimmen (mit Unterstrich-Praefix).
 META_COLS = {"_source_file", "_load_ts"}
 
+# Fehlkennung des DWD in den Stundenwerten der Solarstrahlung; laut
+# Datensatzbeschreibung steht -999 fuer einen fehlenden Messwert.
+DWD_FEHLWERT = -999.0
+
 # Suffix fuer umbenannte Namenskollisionen der rechten Join-Seite.
 JOIN_SUFFIX = "_re"
 
 # Schluessel des Stundenequi-Joins zwischen Strahlung und Realerzeugung.
 JOIN_SCHLUESSEL = "stunde"
-
 
 def de_number(spalte: str) -> Column:
     """Spalte im deutschen Zahlenformat (1.234,56) in double umwandeln.
@@ -37,9 +49,37 @@ def de_number(spalte: str) -> Column:
     Entfernt Tausenderpunkte, ersetzt das Dezimalkomma durch einen Punkt
     und wandelt das Ergebnis nach double. Leere Zeichenfolgen werden zu
     NULL. Entspricht der Funktion aus 04_silver_clean.py.
+
+    Ausschliesslich fuer deutsche Quellen verwenden (Realisierte
+    Erzeugung). Fuer die Punkt-Dezimalwerte der DWD-Quelle ist dwd_number
+    zustaendig; de_number wuerde deren Dezimalstelle verschieben. Ein
+    Regressionstest haelt dieses Verhalten fest.
     """
     bereinigt = F.regexp_replace(F.regexp_replace(F.trim(F.col(spalte)), r"\.", ""), ",", ".")
     return F.when(bereinigt == "", F.lit(None)).otherwise(bereinigt.cast("double"))
+
+
+def en_number(spalte: str) -> Column:
+    """Spalte im englischen Zahlenformat (310.5) in double umwandeln.
+
+    Das Punkt-Dezimalzeichen wird direkt vom Cast interpretiert; es werden
+    weder Punkte entfernt noch Kommata ersetzt. Leere Zeichenfolgen werden
+    zu NULL. Fuer Quellen ohne Tausenderpunkte (DWD-Stundenwerte).
+    """
+    bereinigt = F.trim(F.col(spalte))
+    return F.when(bereinigt == "", F.lit(None)).otherwise(bereinigt.cast("double"))
+
+
+def dwd_number(spalte: str) -> Column:
+    """DWD-Messspalte (Punkt-Dezimal) lesen und Fehlkennung zu NULL machen.
+
+    Wendet en_number an und konvertiert anschliessend die DWD-Fehlkennung
+    -999 zu NULL, sodass fehlende Messungen im Silver-Layer als NULL und
+    nicht als Zahl gefuehrt werden. Zustaendig fuer die Messspalten der
+    DWD-Stundenwerte (ATMO_LBERG, FD_LBERG, FG_LBERG, SD_LBERG, ZENIT).
+    """
+    zahl = en_number(spalte)
+    return F.when(zahl == DWD_FEHLWERT, F.lit(None)).otherwise(zahl)
 
 
 def stunde(spalte: str, zeitformat: str) -> Column:
@@ -91,18 +131,14 @@ def gold_join(
     3. Kollisionen der Realerzeugung umbenennen (stunde -> stunde_re).
     4. Equi-Join auf Stundenebene.
     """
-    df_solar = (
-        drop_meta(df_stunden)
-        .alias("links")
-        .join(
-            drop_meta(df_stationen).alias("stationen"),
-            on=(
-                (F.col("links.STATIONS_ID") == F.col("stationen.StationsID"))
-                & (F.col("links.MESS_DATUM_DATE") >= F.col("stationen.von_datum_d"))
-                & (F.col("links.MESS_DATUM_DATE") <= F.col("stationen.bis_datum_d"))
-            ),
-            how="inner",
-        )
+    df_solar = drop_meta(df_stunden).alias("links").join(
+        drop_meta(df_stationen).alias("stationen"),
+        on=(
+            (F.col("links.STATIONS_ID") == F.col("stationen.StationsID"))
+            & (F.col("links.MESS_DATUM_DATE") >= F.col("stationen.von_datum_d"))
+            & (F.col("links.MESS_DATUM_DATE") <= F.col("stationen.bis_datum_d"))
+        ),
+        how="inner",
     )
 
     df_rechts = benenne_kollisionen_um(df_solar, drop_meta(df_realerzeugung))
