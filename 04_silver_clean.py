@@ -84,7 +84,7 @@ df_realerz = (
 
 for c in renames.values():
     if c not in ("DatumVon", "DatumBis", "Kernenergie_MWh"):
-        df_realerz = df_realerz.withColumn(c, en_number(c))
+        df_realerz = df_realerz.withColumn(c, de_number(c))
 
 # --- 4) Silver schreiben --------------------------------------------------
 (
