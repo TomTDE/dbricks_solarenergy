@@ -56,6 +56,7 @@ def de_number(spalte: str) -> Column:
     zustaendig; de_number wuerde deren Dezimalstelle verschieben. Ein
     Regressionstest haelt dieses Verhalten fest.
     """
+
     bereinigt = F.regexp_replace(
         F.regexp_replace(F.trim(F.col(spalte)), r"\.", ""), ",", "."
     )
@@ -69,6 +70,7 @@ def en_number(spalte: str) -> Column:
     weder Punkte entfernt noch Kommata ersetzt. Leere Zeichenfolgen werden
     zu NULL. Fuer Quellen ohne Tausenderpunkte (DWD-Stundenwerte).
     """
+    
     bereinigt = F.trim(F.col(spalte))
     return F.when(bereinigt == "", F.lit(None)).otherwise(bereinigt.cast("double"))
 
