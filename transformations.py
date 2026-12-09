@@ -43,6 +43,7 @@ JOIN_SUFFIX = "_re"
 # Schluessel des Stundenequi-Joins zwischen Strahlung und Realerzeugung.
 JOIN_SCHLUESSEL = "stunde"
 
+
 def de_number(spalte: str) -> Column:
     """Spalte im deutschen Zahlenformat (1.234,56) in double umwandeln.
 
@@ -55,7 +56,9 @@ def de_number(spalte: str) -> Column:
     zustaendig; de_number wuerde deren Dezimalstelle verschieben. Ein
     Regressionstest haelt dieses Verhalten fest.
     """
-    bereinigt = F.regexp_replace(F.regexp_replace(F.trim(F.col(spalte)), r"\.", ""), ",", ".")
+    bereinigt = F.regexp_replace(
+        F.regexp_replace(F.trim(F.col(spalte)), r"\.", ""), ",", "."
+    )
     return F.when(bereinigt == "", F.lit(None)).otherwise(bereinigt.cast("double"))
 
 
@@ -131,14 +134,18 @@ def gold_join(
     3. Kollisionen der Realerzeugung umbenennen (stunde -> stunde_re).
     4. Equi-Join auf Stundenebene.
     """
-    df_solar = drop_meta(df_stunden).alias("links").join(
-        drop_meta(df_stationen).alias("stationen"),
-        on=(
-            (F.col("links.STATIONS_ID") == F.col("stationen.StationsID"))
-            & (F.col("links.MESS_DATUM_DATE") >= F.col("stationen.von_datum_d"))
-            & (F.col("links.MESS_DATUM_DATE") <= F.col("stationen.bis_datum_d"))
-        ),
-        how="inner",
+    df_solar = (
+        drop_meta(df_stunden)
+        .alias("links")
+        .join(
+            drop_meta(df_stationen).alias("stationen"),
+            on=(
+                (F.col("links.STATIONS_ID") == F.col("stationen.StationsID"))
+                & (F.col("links.MESS_DATUM_DATE") >= F.col("stationen.von_datum_d"))
+                & (F.col("links.MESS_DATUM_DATE") <= F.col("stationen.bis_datum_d"))
+            ),
+            how="inner",
+        )
     )
 
     df_rechts = benenne_kollisionen_um(df_solar, drop_meta(df_realerzeugung))
