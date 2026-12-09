@@ -19,14 +19,14 @@ def de_number(colname: str):
         "double"
     )
 
-def en_number(spalte: str):
+def en_number(colname: str):
     """Spalte im englischen Zahlenformat (310.5) in double umwandeln.
 
     Das Punkt-Dezimalzeichen wird direkt vom Cast interpretiert; es werden
     weder Punkte entfernt noch Kommata ersetzt. Leere Zeichenfolgen werden
     zu NULL. Fuer Quellen ohne Tausenderpunkte (DWD-Stundenwerte).
     """
-    bereinigt = F.trim(F.col(spalte))
+    bereinigt = F.trim(F.col(colname))
     return F.when(bereinigt == "", F.lit(None)).otherwise(bereinigt.cast("double"))
 
 # --- 1) Stationsmetadaten: Bronze -> Silver ------------------------------
