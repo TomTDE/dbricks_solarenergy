@@ -20,15 +20,17 @@ def de_number(colname: str):
     )
 
 
-def en_number(colname: str):
+def en_number(colname: str, fehlwert: float | None = None):
     """Spalte im englischen Zahlenformat (310.5) in double umwandeln.
 
-    Das Punkt-Dezimalzeichen wird direkt vom Cast interpretiert; es werden
-    weder Punkte entfernt noch Kommata ersetzt. Leere Zeichenfolgen werden
-    zu NULL. Fuer Quellen ohne Tausenderpunkte (DWD-Stundenwerte).
+    fehlwert: Kennzeichnung fehlender Werte der Quelle (DWD: -999).
     """
+
     bereinigt = F.trim(F.col(colname))
-    return F.when(bereinigt == "", F.lit(None)).otherwise(bereinigt.cast("double"))
+    zahl = F.when(bereinigt == "", F.lit(None)).otherwise(bereinigt.cast("double"))
+    if fehlwert is not None:
+        zahl = F.when(zahl == fehlwert, F.lit(None)).otherwise(zahl)
+    return zahl
 
 
 # --- 1) Stationsmetadaten: Bronze -> Silver ------------------------------
@@ -54,7 +56,7 @@ df_solar_prod = (
 )
 
 for c in ["ATMO_LBERG", "FD_LBERG", "FG_LBERG", "SD_LBERG"]:
-    df_solar_prod = df_solar_prod.withColumn(c, en_number(c))
+    df_solar_prod = df_solar_prod.withColumn(c, en_number(c, fehlwert=-999))
 
 # --- 3) Realerzeugung: Bronze -> Silver -----------------------------------
 renames = {

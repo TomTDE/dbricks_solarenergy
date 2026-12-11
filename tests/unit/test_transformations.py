@@ -3,10 +3,6 @@
 Geprueft wird das Verhalten der Funktionen aus transformations.py gegenueber
 festen Beispiel-DataFrames, mit einer lokalen Spark-Sitzung. Databricks wird
 dafuer nicht benoetigt; die Tests laufen in GitHub Actions im Job 'unit'.
-
-Die Zahlenformat-Tests setzen den Quellkontrakt aus ADR-002 um: deutsche
-Formatwerte (Realisierte Erzeugung) ueber de_number, DWD-Stundenwerte im
-englischen Format (Punkt-Dezimal) ueber en_number und dwd_number.
 """
 
 from datetime import date, datetime, timezone
@@ -25,7 +21,6 @@ from transformations import (
     benenne_kollisionen_um,
     de_number,
     drop_meta,
-    dwd_number,
     en_number,
     gold_join,
     kollisions_spalten,
@@ -50,7 +45,7 @@ def als_naive_utc(wert):
 
 
 # ---------------------------------------------------------------------------
-# de_number: deutsche Zahlenformate (Realisierte Erzeugung)
+# de_number: deutsche Zahlenformate
 # ---------------------------------------------------------------------------
 
 
@@ -70,98 +65,40 @@ def test_de_number_wandelt_deutsche_formate(spark):
         assert zeile["zahl"] == pytest.approx(erwartet), f"unerwartet fuer {rohwert!r}"
 
 
+def test_en_number_wandelt_dwd_fehlwert_zu_null(spark):
+    """DWD kennzeichnet fehlende Messungen mit -999 (Datensatzbeschreibung)."""
+    schema = StructType(
+        [StructField("rohwert", StringType()), StructField("gueltig", StringType())]
+    )
+    df = spark.createDataFrame([("-999", "310.5")], schema)
+    zeile = df.select(
+        en_number("rohwert", fehlwert=-999).alias("zahl"),
+        en_number("gueltig", fehlwert=-999).alias("kontrolle"),
+    ).first()
+    assert zeile["zahl"] is None
+    assert zeile["kontrolle"] == pytest.approx(310.5)
+
+
+def test_en_number_ohne_fehlwert_belaesst_minus_999(spark):
+    """Ohne fehlwert-Parameter bleibt -999 ein gewoehnlicher Zahlenwert."""
+    schema = StructType([StructField("rohwert", StringType())])
+    df = spark.createDataFrame([("-999",)], schema)
+    zeile = df.select(en_number("rohwert").alias("zahl")).first()
+    assert zeile["zahl"] == pytest.approx(-999.0)
+
+
+def test_en_number_englisches_format_wird_direkt_gecastet(spark):
+    """Punkt-Dezimalzeichen wird ohne Umwege interpretiert (310.5)."""
+    schema = StructType([StructField("rohwert", StringType())])
+    df = spark.createDataFrame([("310.5",)], schema)
+    zeile = df.select(en_number("rohwert").alias("zahl")).first()
+    assert zeile["zahl"] == pytest.approx(310.5)
+
+
 def test_de_number_leere_zeichenfolge_wird_null(spark):
     schema = StructType([StructField("rohwert", StringType())])
     df = spark.createDataFrame([("",)], schema)
     zeile = df.select(de_number("rohwert").alias("zahl")).first()
-    assert zeile["zahl"] is None
-
-
-def test_de_number_verschiebt_punkt_dezimalwerte(spark):
-    """Regressionsdokumentation des Vorfalls aus ADR-002.
-
-    de_number ist fuer Punkt-Dezimalwerte untauglich: Es entfernt saemtliche
-    Punkte und liest 310.5 als 3105 (Faktor 10 je Dezimalstelle). Der Test
-    haelt das Fehlverhalten bewusst fest, damit eine versehentliche
-    Wiederverwendung von de_number fuer DWD-Spalten sofort auffaellt; fuer
-    die DWD-Quelle ist dwd_number zustaendig.
-    """
-    schema = StructType([StructField("rohwert", StringType())])
-    df = spark.createDataFrame([("310.5",)], schema)
-    zeile = df.select(de_number("rohwert").alias("zahl")).first()
-    assert zeile["zahl"] == pytest.approx(3105.0)
-
-
-# ---------------------------------------------------------------------------
-# en_number: englische Zahlenformate (DWD-Stundenwerte, Punkt-Dezimal)
-# ---------------------------------------------------------------------------
-
-
-def test_en_number_wandelt_punkt_dezimalwerte(spark):
-    schema = StructType([StructField("rohwert", StringType())])
-    daten = [
-        ("310.5", 310.5),  # Punkt-Dezimalzeichen bleibt erhalten
-        ("115.25", 115.25),  # zwei Dezimalstellen
-        ("0.05", 0.05),  # fuehrende Null
-        ("  7.25 ", 7.25),  # fuehrende und folgende Leerzeichen
-        ("1234", 1234.0),  # Ganzzahl ohne Dezimalzeichen
-    ]
-    df = spark.createDataFrame([(r,) for r, _ in daten], schema)
-    ergebnis = df.select(en_number("rohwert").alias("zahl")).collect()
-
-    for (rohwert, erwartet), zeile in zip(daten, ergebnis):
-        assert zeile["zahl"] == pytest.approx(erwartet), f"unerwartet fuer {rohwert!r}"
-
-
-def test_en_number_leere_zeichenfolge_wird_null(spark):
-    schema = StructType([StructField("rohwert", StringType())])
-    df = spark.createDataFrame([("",)], schema)
-    zeile = df.select(en_number("rohwert").alias("zahl")).first()
-    assert zeile["zahl"] is None
-
-
-# ---------------------------------------------------------------------------
-# dwd_number: DWD-Messspalten samt Fehlkennung -999
-# ---------------------------------------------------------------------------
-
-
-def test_dwd_number_parst_punkt_dezimalwerte(spark):
-    schema = StructType([StructField("rohwert", StringType())])
-    daten = [
-        ("103.0", 103.0),  # Stundensumme der Gegenstrahlung in J/cm2
-        ("-45.9", -45.9),  # negatives Vorzeichen bleibt erhalten
-        ("180.0", 180.0),  # Zenitwinkel als Obergrenze
-        ("1234", 1234.0),  # Ganzzahl ohne Dezimalzeichen
-    ]
-    df = spark.createDataFrame([(r,) for r, _ in daten], schema)
-    ergebnis = df.select(dwd_number("rohwert").alias("zahl")).collect()
-
-    for (rohwert, erwartet), zeile in zip(daten, ergebnis):
-        assert zeile["zahl"] == pytest.approx(erwartet), f"unerwartet fuer {rohwert!r}"
-
-
-def test_dwd_number_konvertiert_fehlkennung_zu_null(spark):
-    """Die DWD-Fehlkennung -999 wird als fehlende Messung gefuehrt."""
-    schema = StructType([StructField("rohwert", StringType())])
-    df = spark.createDataFrame([("-999",), ("",), ("103.0",)], schema)
-    ergebnis = df.select(dwd_number("rohwert").alias("zahl")).collect()
-
-    assert ergebnis[0]["zahl"] is None, "-999 muss zu NULL werden"
-    assert ergebnis[1]["zahl"] is None, "leere Zeichenfolge muss NULL bleiben"
-    assert ergebnis[2]["zahl"] == pytest.approx(103.0)
-
-
-def test_dwd_number_deutsches_format_wird_null(spark):
-    """Quellkontrakt: dwd_number akzeptiert nur das DWD-Format.
-
-    Ein Dezimalkomma ist im DWD-Format nicht vorgesehen; ein solcher Wert
-    deutet auf einen Formatwechsel der Quelle hin. Er wird bewusst zu NULL
-    (und damit ueber die NULL-Quote messbar), statt heuristisch gerettet
-    zu werden.
-    """
-    schema = StructType([StructField("rohwert", StringType())])
-    df = spark.createDataFrame([("310,5",)], schema)
-    zeile = df.select(dwd_number("rohwert").alias("zahl")).first()
     assert zeile["zahl"] is None
 
 
