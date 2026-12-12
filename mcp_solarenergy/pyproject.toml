@@ -1,0 +1,22 @@
+[project]
+name = "mcp-solarenergy"
+version = "0.1.0"
+description = "MCP server with read-only access and agentic data quality on top of the DWD solar lakehouse (Databricks Unity Catalog)"
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+include = ["*.py"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP"]
+ignore = [
+  # Line length is checked by the formatter; long SQL literals remain allowed.
+  "E501",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+pythonpath = ["."]

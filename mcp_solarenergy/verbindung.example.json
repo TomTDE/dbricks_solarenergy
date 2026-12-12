@@ -1,0 +1,5 @@
+{
+  "host": "host.com",
+  "http_path": "some/path/to/the/sqlwarehouse",
+  "token": "sometoken"
+}
