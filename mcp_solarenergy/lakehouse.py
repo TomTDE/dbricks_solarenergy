@@ -85,6 +85,6 @@ def execute_factory(connection):
         with connection.cursor() as cursor:
             cursor.execute(sql)
             columns = [description[0] for description in cursor.description]
-            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+            return [dict(zip(columns, row, strict=False)) for row in cursor.fetchall()]
 
     return execute
