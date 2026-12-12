@@ -42,9 +42,7 @@ FORBIDDEN_KEYWORDS = (
     "refresh",
 )
 
-_FORBIDDEN_PATTERN = re.compile(
-    r"\b(" + "|".join(FORBIDDEN_KEYWORDS) + r")\b", re.IGNORECASE
-)
+_FORBIDDEN_PATTERN = re.compile(r"\b(" + "|".join(FORBIDDEN_KEYWORDS) + r")\b", re.IGNORECASE)
 _LIMIT_PATTERN = re.compile(r"\blimit\s+\d+", re.IGNORECASE)
 
 
@@ -61,9 +59,7 @@ def check_sql(sql: str) -> str:
     if not isinstance(sql, str) or not sql.strip():
         raise SqlGuardrailViolation("Empty statement.")
     if len(sql) > MAX_CHARS:
-        raise SqlGuardrailViolation(
-            f"Statement exceeds {MAX_CHARS} characters and is rejected."
-        )
+        raise SqlGuardrailViolation(f"Statement exceeds {MAX_CHARS} characters and is rejected.")
 
     normalized = sql.strip().rstrip(";").strip()
     if ";" in normalized:
@@ -80,8 +76,7 @@ def check_sql(sql: str) -> str:
     forbidden = _FORBIDDEN_PATTERN.search(normalized)
     if forbidden:
         raise SqlGuardrailViolation(
-            f"Keyword '{forbidden.group(1).upper()}' is not allowed in "
-            "read-only statements."
+            f"Keyword '{forbidden.group(1).upper()}' is not allowed in read-only statements."
         )
 
     if start_keyword in ("select", "with") and not _LIMIT_PATTERN.search(normalized):
